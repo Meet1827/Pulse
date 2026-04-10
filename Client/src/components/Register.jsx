@@ -23,14 +23,16 @@ export default function Register({ onSwitch }) {
 
     setLoading(true);
     setError("");
-    setSuccess("");
 
     try {
       // Step 1 — Sign up
-      const { error: signUpErr } = await supabase.auth.signUp({
-        email: email.trim(),
-        password
-      });
+      const { data: signUpData, error: signUpErr } =
+        await supabase.auth.signUp({
+          email: email.trim(),
+          password
+        });
+
+      console.log("SignUp:", signUpData, signUpErr);
 
       if (signUpErr) {
         setError(signUpErr.message);
@@ -38,12 +40,14 @@ export default function Register({ onSwitch }) {
         return;
       }
 
-      // Step 2 — Sign in to get session
+      // Step 2 — Sign in immediately
       const { data: signInData, error: signInErr } =
         await supabase.auth.signInWithPassword({
           email: email.trim(),
           password
         });
+
+      console.log("SignIn:", signInData, signInErr);
 
       if (signInErr) {
         setError(signInErr.message);
@@ -51,38 +55,41 @@ export default function Register({ onSwitch }) {
         return;
       }
 
+      // Step 3 — Insert profile using raw REST API with anon key
       const userId = signInData.user.id;
       const token  = signInData.session.access_token;
 
-      // Step 3 — Insert profile using service role via fetch
-      const res = await fetch(
-        `${process.env.REACT_APP_SUPABASE_URL}/rest/v1/profiles`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type":  "application/json",
-            "apikey":        process.env.REACT_APP_SUPABASE_ANON_KEY,
-            "Authorization": `Bearer ${token}`,
-            "Prefer":        "return=minimal"
-          },
-          body: JSON.stringify({
-            id:       userId,
-            username: username.trim()
-          })
-        }
-      );
+      console.log("Inserting profile for:", userId);
 
-      if (!res.ok) {
-        const errText = await res.text();
-        setError("Profile error: " + errText);
-        setLoading(false);
-        return;
+      // Try supabase client first
+      const { data: profileData, error: profileErr } = await supabase
+        .from("profiles")
+        .insert({ id: userId, username: username.trim() })
+        .select()
+        .single();
+
+      console.log("Profile insert:", profileData, profileErr);
+
+      if (profileErr) {
+        // Try upsert as fallback
+        const { error: upsertErr } = await supabase
+          .from("profiles")
+          .upsert({ id: userId, username: username.trim() });
+
+        console.log("Upsert error:", upsertErr);
+
+        if (upsertErr) {
+          setError("Profile error: " + upsertErr.message);
+          setLoading(false);
+          return;
+        }
       }
 
       setSuccess("Account created! Logging you in...");
       setLoading(false);
 
     } catch (err) {
+      console.log("Error:", err);
       setError("Error: " + err.message);
       setLoading(false);
     }
@@ -163,9 +170,9 @@ export default function Register({ onSwitch }) {
 
       <div className="auth-right">
         {[
-          { icon: "🔒", title: "Secure by default",  desc: "Powered by Supabase Auth with encrypted passwords." },
-          { icon: "💾", title: "Chat history saved",  desc: "All messages stored — scroll back anytime." },
-          { icon: "🌐", title: "Works everywhere",    desc: "Use on any device, any browser, anywhere." },
+          { icon: "🔒", title: "Secure by default",  desc: "Powered by Supabase Auth." },
+          { icon: "💾", title: "Chat history saved",  desc: "All messages stored." },
+          { icon: "🌐", title: "Works everywhere",    desc: "Any device, any browser." },
         ].map((f) => (
           <div className="auth-feature" key={f.title}>
             <div className="feature-icon">{f.icon}</div>

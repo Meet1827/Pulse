@@ -26,10 +26,11 @@ export default function App() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
         console.log("Auth change:", _event, session?.user?.id);
-        setSession(session);
-        if (session) {
+        if (_event === "SIGNED_IN" && session) {
+          setSession(session);
           await fetchProfile(session.user.id);
-        } else {
+        } else if (_event === "SIGNED_OUT") {
+          setSession(null);
           setProfile(null);
           setLoading(false);
         }
@@ -44,15 +45,14 @@ export default function App() {
 
   const fetchProfile = async (userId) => {
     try {
-      await new Promise((r) => setTimeout(r, 500));
-
-      const { data } = await supabase
+      // maybeSingle() returns null instead of error when no row found
+      const { data, error } = await supabase
         .from("profiles")
         .select("*")
         .eq("id", userId)
-        .single();
+        .maybeSingle();
 
-      console.log("Profile:", data);
+      console.log("Profile fetch:", data, error);
 
       if (data) {
         setProfile(data);
