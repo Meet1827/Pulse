@@ -26,11 +26,10 @@ export default function Register({ onSwitch }) {
     setSuccess("");
 
     try {
-      // ── Step 1: Sign up ──
-      const { data, error: signUpErr } = await supabase.auth.signUp({
+      // Step 1 — Sign up
+      const { error: signUpErr } = await supabase.auth.signUp({
         email: email.trim(),
-        password,
-        options: { emailRedirectTo: null }
+        password
       });
 
       if (signUpErr) {
@@ -39,13 +38,7 @@ export default function Register({ onSwitch }) {
         return;
       }
 
-      if (!data?.user) {
-        setError("Signup failed. Try again.");
-        setLoading(false);
-        return;
-      }
-
-      // ── Step 2: Sign in immediately to get session ──
+      // Step 2 — Sign in to get session
       const { data: signInData, error: signInErr } =
         await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -53,33 +46,44 @@ export default function Register({ onSwitch }) {
         });
 
       if (signInErr) {
-        setError("Signed up but could not log in: " + signInErr.message);
+        setError(signInErr.message);
         setLoading(false);
         return;
       }
 
       const userId = signInData.user.id;
+      const token  = signInData.session.access_token;
 
-      // ── Step 3: Insert profile ──
-      const { error: profileErr } = await supabase
-        .from("profiles")
-        .insert({ id: userId, username: username.trim() });
-
-      if (profileErr) {
-        // If profile already exists just continue
-        if (!profileErr.message.includes("duplicate")) {
-          setError("Profile error: " + profileErr.message);
-          setLoading(false);
-          return;
+      // Step 3 — Insert profile using service role via fetch
+      const res = await fetch(
+        `${process.env.REACT_APP_SUPABASE_URL}/rest/v1/profiles`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type":  "application/json",
+            "apikey":        process.env.REACT_APP_SUPABASE_ANON_KEY,
+            "Authorization": `Bearer ${token}`,
+            "Prefer":        "return=minimal"
+          },
+          body: JSON.stringify({
+            id:       userId,
+            username: username.trim()
+          })
         }
+      );
+
+      if (!res.ok) {
+        const errText = await res.text();
+        setError("Profile error: " + errText);
+        setLoading(false);
+        return;
       }
 
-      // ── Step 4: Done — App.jsx will auto detect session ──
       setSuccess("Account created! Logging you in...");
       setLoading(false);
 
     } catch (err) {
-      setError("Unexpected error: " + err.message);
+      setError("Error: " + err.message);
       setLoading(false);
     }
   };
