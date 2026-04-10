@@ -8,14 +8,46 @@ export default function Login({ onSwitch }) {
   const [loading,  setLoading]  = useState(false);
 
   const handleLogin = async () => {
-    if (!email.trim() || !password.trim()) {
-      setError("Please fill in all fields."); return;
+  if (!email.trim() || !password.trim()) {
+    setError("Please fill in all fields."); return;
+  }
+  setLoading(true); setError("");
+
+  try {
+    // Step 1 - Sign in
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+    console.log("Login data:", data);
+    console.log("Login error:", error);
+
+    if (error) {
+      setError(error.message);
+      setLoading(false);
+      return;
     }
-    setLoading(true); setError("");
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setError(error.message);
+
+    // Step 2 - Check profile exists
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", data.user.id)
+      .single();
+
+    console.log("Profile data:", profile);
+    console.log("Profile error:", profileError);
+
+    if (profileError || !profile) {
+      setError("Profile not found. Please register again.");
+      setLoading(false);
+      return;
+    }
+
+  } catch (err) {
+    console.log("Caught error:", err);
+    setError("Something went wrong: " + err.message);
     setLoading(false);
-  };
+  }
+};
 
   return (
     <div className="auth-page">
