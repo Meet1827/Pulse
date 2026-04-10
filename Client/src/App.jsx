@@ -11,22 +11,31 @@ export default function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
+  // Add timeout so it never gets stuck forever
+  const timeout = setTimeout(() => {
+    setLoading(false);
+  }, 5000);
+
+  supabase.auth.getSession().then(async ({ data: { session } }) => {
+    clearTimeout(timeout);
+    setSession(session);
+    if (session) await fetchProfile(session.user.id);
+    setLoading(false);
+  });
+
+  const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    async (_event, session) => {
       setSession(session);
       if (session) await fetchProfile(session.user.id);
-      setLoading(false);
-    });
+      else { setProfile(null); setLoading(false); }
+    }
+  );
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
-        setSession(session);
-        if (session) await fetchProfile(session.user.id);
-        else { setProfile(null); setLoading(false); }
-      }
-    );
-
-    return () => subscription.unsubscribe();
-  }, []);
+  return () => {
+    subscription.unsubscribe();
+    clearTimeout(timeout);
+  };
+}, []);
 
   const fetchProfile = async (userId) => {
     const { data } = await supabase
