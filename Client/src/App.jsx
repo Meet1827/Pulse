@@ -39,24 +39,26 @@ export default function App() {
 
   const fetchProfile = async (userId) => {
   try {
+    // Wait a moment for session to fully establish
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
     const { data, error } = await supabase
       .from("profiles")
       .select("*")
       .eq("id", userId)
       .single();
 
-    if (error || !data) {
-      // Profile missing — sign out cleanly
-      console.log("Profile not found, signing out");
-      await supabase.auth.signOut();
-      setSession(null);
-      setProfile(null);
-    } else {
+    console.log("Profile fetch result:", data, error);
+
+    if (data) {
       setProfile(data);
+    } else {
+      console.log("No profile yet, waiting...");
+      setProfile(null);
     }
   } catch (err) {
     console.log("fetchProfile error:", err);
-    await supabase.auth.signOut();
+    setProfile(null);
   } finally {
     setLoading(false);
   }
