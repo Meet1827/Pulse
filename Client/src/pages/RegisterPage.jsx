@@ -37,7 +37,6 @@ export default function RegisterPage() {
 
       <div className="auth-card">
         <div className="auth-logo">
-          <div className="logo-icon">⚡</div>
           <h1 className="logo-text">Pulse</h1>
         </div>
         <p className="auth-subtitle">Create your account</p>

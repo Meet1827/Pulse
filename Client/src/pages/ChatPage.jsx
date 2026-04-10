@@ -139,7 +139,6 @@ function WelcomeScreen() {
 
       {/* Logo */}
       <div className="welcome-logo">
-        <span className="welcome-lightning">⚡</span>
         <h1 className="welcome-title">Pulse</h1>
       </div>
 

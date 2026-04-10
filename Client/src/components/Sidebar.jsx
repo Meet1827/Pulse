@@ -93,7 +93,6 @@ export default function Sidebar({
         {/* ── Header ── */}
         <div className="sidebar-header">
           <div className="sidebar-logo">
-            <span className="logo-icon-sm">⚡</span>
             <span className="logo-text-sm">Pulse</span>
           </div>
           <div className="sidebar-header-actions">
