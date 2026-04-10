@@ -11,7 +11,6 @@ export default function Register({ onSwitch }) {
   const [loading,  setLoading]  = useState(false);
 
   const handleRegister = async () => {
-    // ── Validation ──
     if (!username.trim() || !email.trim() || !password || !confirm) {
       setError("Please fill in all fields."); return;
     }
@@ -28,66 +27,58 @@ export default function Register({ onSwitch }) {
 
     try {
       // ── Step 1: Sign up ──
-      console.log("Step 1: Signing up...");
       const { data, error: signUpErr } = await supabase.auth.signUp({
         email: email.trim(),
-        password
+        password,
+        options: { emailRedirectTo: null }
       });
 
-      console.log("SignUp data:", data);
-      console.log("SignUp error:", signUpErr);
-
       if (signUpErr) {
-        setError("Signup failed: " + signUpErr.message);
+        setError(signUpErr.message);
         setLoading(false);
         return;
       }
 
       if (!data?.user) {
-        setError("No user returned. Try again.");
+        setError("Signup failed. Try again.");
         setLoading(false);
         return;
       }
 
-      // ── Step 2: Check if username already taken ──
-      console.log("Step 2: Checking username...");
-      const { data: existing } = await supabase
-        .from("profiles")
-        .select("username")
-        .eq("username", username.trim())
-        .single();
-
-      if (existing) {
-        setError("Username already taken. Choose another.");
-        setLoading(false);
-        return;
-      }
-
-      // ── Step 3: Create profile ──
-      console.log("Step 3: Creating profile...");
-      const { error: profileErr } = await supabase
-        .from("profiles")
-        .insert({
-          id:       data.user.id,
-          username: username.trim()
+      // ── Step 2: Sign in immediately to get session ──
+      const { data: signInData, error: signInErr } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password
         });
 
-      console.log("Profile error:", profileErr);
-
-      if (profileErr) {
-        setError("Profile creation failed: " + profileErr.message);
+      if (signInErr) {
+        setError("Signed up but could not log in: " + signInErr.message);
         setLoading(false);
         return;
       }
 
-      // ── Success ──
-      console.log("All done!");
-      setSuccess("Account created! Taking you to login...");
+      const userId = signInData.user.id;
+
+      // ── Step 3: Insert profile ──
+      const { error: profileErr } = await supabase
+        .from("profiles")
+        .insert({ id: userId, username: username.trim() });
+
+      if (profileErr) {
+        // If profile already exists just continue
+        if (!profileErr.message.includes("duplicate")) {
+          setError("Profile error: " + profileErr.message);
+          setLoading(false);
+          return;
+        }
+      }
+
+      // ── Step 4: Done — App.jsx will auto detect session ──
+      setSuccess("Account created! Logging you in...");
       setLoading(false);
-      setTimeout(onSwitch, 2000);
 
     } catch (err) {
-      console.log("Caught error:", err);
       setError("Unexpected error: " + err.message);
       setLoading(false);
     }

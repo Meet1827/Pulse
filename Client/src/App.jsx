@@ -38,14 +38,29 @@ export default function App() {
 }, []);
 
   const fetchProfile = async (userId) => {
-    const { data } = await supabase
+  try {
+    const { data, error } = await supabase
       .from("profiles")
       .select("*")
       .eq("id", userId)
       .single();
-    setProfile(data);
+
+    if (error || !data) {
+      // Profile missing — sign out cleanly
+      console.log("Profile not found, signing out");
+      await supabase.auth.signOut();
+      setSession(null);
+      setProfile(null);
+    } else {
+      setProfile(data);
+    }
+  } catch (err) {
+    console.log("fetchProfile error:", err);
+    await supabase.auth.signOut();
+  } finally {
     setLoading(false);
-  };
+  }
+};
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
