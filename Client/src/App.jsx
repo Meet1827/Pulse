@@ -11,58 +11,61 @@ export default function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-  // Add timeout so it never gets stuck forever
-  const timeout = setTimeout(() => {
-    setLoading(false);
-  }, 5000);
+    const timeout = setTimeout(() => setLoading(false), 5000);
 
-  supabase.auth.getSession().then(async ({ data: { session } }) => {
-    clearTimeout(timeout);
-    setSession(session);
-    if (session) await fetchProfile(session.user.id);
-    setLoading(false);
-  });
-
-  const { data: { subscription } } = supabase.auth.onAuthStateChange(
-    async (_event, session) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      clearTimeout(timeout);
       setSession(session);
-      if (session) await fetchProfile(session.user.id);
-      else { setProfile(null); setLoading(false); }
-    }
-  );
+      if (session) {
+        await fetchProfile(session.user.id);
+      } else {
+        setLoading(false);
+      }
+    });
 
-  return () => {
-    subscription.unsubscribe();
-    clearTimeout(timeout);
-  };
-}, []);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (_event, session) => {
+        console.log("Auth change:", _event, session?.user?.id);
+        setSession(session);
+        if (session) {
+          await fetchProfile(session.user.id);
+        } else {
+          setProfile(null);
+          setLoading(false);
+        }
+      }
+    );
+
+    return () => {
+      subscription.unsubscribe();
+      clearTimeout(timeout);
+    };
+  }, []);
 
   const fetchProfile = async (userId) => {
-  try {
-    // Wait a moment for session to fully establish
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    try {
+      await new Promise((r) => setTimeout(r, 500));
 
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", userId)
-      .single();
+      const { data } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", userId)
+        .single();
 
-    console.log("Profile fetch result:", data, error);
+      console.log("Profile:", data);
 
-    if (data) {
-      setProfile(data);
-    } else {
-      console.log("No profile yet, waiting...");
+      if (data) {
+        setProfile(data);
+      } else {
+        setProfile(null);
+      }
+    } catch (err) {
+      console.log("fetchProfile error:", err);
       setProfile(null);
+    } finally {
+      setLoading(false);
     }
-  } catch (err) {
-    console.log("fetchProfile error:", err);
-    setProfile(null);
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
